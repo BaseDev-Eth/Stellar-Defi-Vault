@@ -203,4 +203,4 @@ mod test_issue_919;
 mod test_issue_920;
 
 #[cfg(test)]
-mod test_issues_1019_1020;
+mod test_issue_1018;
