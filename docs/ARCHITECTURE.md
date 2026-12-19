@@ -82,3 +82,7 @@ When the staking token and the reward token are the same asset (e.g. XLM staking
    - Every claim operation verifies: $\text{claim\_amount} \le \text{reward\_pool\_balance}$.
    - If the reward pool balance is exhausted, the claim reverts with `VaultError::InsufficientRewardPool` rather than dipping into depositor principal.
    - Even if the reward pool is drained to zero, all stakers retain 100% of their withdrawable principal at all times.
+
+## Cross-Contract Vault Auth (`authorize_as_current_contract`)
+
+When the vault invokes an external strategy adapter or router that calls `vault.require_auth()`, the vault must pre-authorize the exact sub-invocation via `env.authorize_as_current_contract` using `InvokerContractAuthEntry::Contract` with matching `contract`, `fn_name`, and `args`. Any mismatch or missing entry fails auth cleanly.
