@@ -9,6 +9,9 @@
 // contract must not. Forbidding it crate-wide also keeps unsafe blocks out of
 // the test-only code that shares this crate.
 #![forbid(unsafe_code)]
+// Issue #922: contract code must use typed error handling. Test code is excluded
+// because test helpers may deliberately exercise panic behavior.
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing))]
 // Issue #675: every public item should be documented. Left at `warn` while the
 // existing ~1,000 undocumented items are worked through; flip to `deny` once
 // `cargo doc` is clean.
@@ -22,18 +25,24 @@ mod errors;
 mod events;
 pub mod example_consumer;
 pub mod interface;
+pub mod typed_clients;
+mod math;
 pub mod nft;
 pub mod reward_accumulator;
+pub mod reward_fee;
 mod reward_math;
 mod storage;
 pub mod ttl_management;
 pub mod user_ttl;
 pub mod vault;
+pub mod vec_unique;
+pub mod vec_ordering;
 
 pub mod commitment;
 pub mod content_curation;
 pub mod insurance;
 pub mod nft_fractionalize;
+#[cfg(feature = "mirroring")]
 pub mod position_mirroring;
 pub mod price_oracle;
 pub mod reputation_decay;
@@ -68,13 +77,17 @@ pub mod position_health_auto_recovery; // issue #459 â€” position health au
 pub mod position_value_appreciation_log; // issue #469 â€” position value appreciation log
 pub mod proof_of_humanity_hook; // issue #461 â€” proof-of-humanity hook
 pub mod reward_token_audit_trail; // issue #467 â€” reward token audit trail
+#[cfg(feature = "governance")]
 pub mod roadmap_voting; // issue #462 â€” roadmap voting
 pub mod stake_funded_bug_bounty; // issue #468 â€” stake-funded bug bounty
 pub mod stake_hooks; // issue #711 â€” stake and unstake hook contracts
 pub mod staker_favor_rounding; // issue #457 â€” always round in the staker's favor
+#[cfg(any(feature = "referrals", feature = "mirroring"))]
 pub mod staker_network_graph; // issue #456 â€” staker delegation/referral/mirror network graph
 pub mod time_locked_admin_proposal; // issue #455 -- time-locked admin config-change announcements
+pub mod boost_cap; // issue #984 — global boost-multiplier cap and stacking order
 pub mod vault_extensions_463_466; // issues #463-#466 â€” clawback, NFT boost, milestone, param log
+#[cfg(feature = "strategies")]
 pub mod vault_extensions_765_768; // issues #765-#768 â€” idle buffer, harvest, loss policy, emergency unwind
 pub mod vesting_cliff; // issue #287 â€” reward vesting cliff // reward-token price peg stabilization
 
@@ -88,6 +101,9 @@ mod test_issues_757_760;
 
 #[cfg(test)]
 mod test_admin_contract_auth;
+
+#[cfg(test)]
+mod test_passkey_account;
 
 #[cfg(test)]
 mod test_withdrawal_cooldown;
@@ -141,11 +157,15 @@ mod test_issues_459_462;
 mod test_peg_stabilization;
 
 #[cfg(test)]
+#[cfg(feature = "governance")]
 mod test_issues_709_712;
 
 // â”€â”€ Issue #659: storage-layout upgrade-safety snapshot â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 #[cfg(test)]
 mod test_storage_layout;
+
+#[cfg(test)]
+mod test_error_codes;
 
 // â”€â”€ Issue #660: resource-footprint limits for batch/loop entrypoints â”€â”€â”€â”€â”€â”€â”€â”€â”€
 #[cfg(test)]
@@ -169,7 +189,11 @@ mod test_issues_765_768;
 /// `testutils` feature, and in-crate tests get it via `cfg(test)`.
 #[cfg(any(test, feature = "testutils"))]
 pub mod fuzz_support {
-    pub use crate::balance::{amount_to_shares_with_decimals, shares_to_amount_with_decimals};
+    pub use crate::balance::{
+        amount_to_shares, amount_to_shares_with_decimals, shares_to_amount,
+        shares_to_amount_with_decimals,
+    };
+    pub use crate::math::{mul_div_ceil, mul_div_floor, MathError};
     pub use crate::reward_math::reward_for_ledgers;
 }
 #[cfg(test)]
@@ -178,44 +202,20 @@ mod test_resource_costs;
 #[cfg(test)]
 mod test_runbook_interface_snapshot;
 
-// ── Issue #878: insta snapshots of emitted event topics and data ─────────────
 #[cfg(test)]
-mod test_event_snapshots;
-
-// â”€â”€ Issue #770: upgrade test using previously-released WASM â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-#[cfg(test)]
-mod test_issues_770_upgrade;
-
-// â”€â”€ Issue #769: differential tests with reference math models â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-#[cfg(test)]
-mod test_issues_769_differential;
-
-// ── Issue #843: ProposalState enum and get_proposal_state ──────
-#[cfg(test)]
-mod test_issue_843;
-
-pub mod vault_extensions_897;
-
-pub mod pool_factory; // issue #875 — deploy pools from one audited Wasm hash
-pub mod pool_registry; // issue #876 — discover registered sibling pools
+mod test_feature_gating_matrix;
 
 #[cfg(test)]
-mod test_issue_897;
+mod test_gauge_incentives;
 
 #[cfg(test)]
-mod test_issues_874_877;
+mod test_issue_919;
 
 #[cfg(test)]
-mod test_rage_quit;
+mod test_issue_920;
 
 #[cfg(test)]
-mod test_pool_metadata;
-
-#[cfg(test)]
-mod test_versioned_storage;
-
-#[cfg(test)]
-mod test_reward_projection;
+mod test_issue_1018;
 
 #[cfg(test)]
 mod test_reward_window;

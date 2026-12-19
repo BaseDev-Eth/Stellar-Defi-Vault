@@ -28,6 +28,21 @@ cd stellar-defi-vault
 cargo build
 ```
 
+### Pre-commit hooks (#1015)
+
+Formatting, linting, typos, and shellcheck run automatically before each
+commit via [pre-commit](https://pre-commit.com):
+
+```bash
+pip install pre-commit   # or: brew install pre-commit
+pre-commit install
+pre-commit run --all-files
+```
+
+The devcontainer runs `pre-commit install` for you. Hooks cover `cargo fmt --check`,
+`cargo clippy` on changed crates, `typos`, `shellcheck` on `scripts/*.sh`, and
+gitleaks. CI runs the same set so local and remote agree.
+
 ### Running Tests
 
 ```bash
@@ -47,11 +62,38 @@ The compiled `.wasm` file will be at `target/wasm32-unknown-unknown/release/stel
 ## How to Contribute (Wave Program)
 
 1. Browse open issues tagged **`Stellar Wave`** at [drips.network/wave/stellar](https://www.drips.network/wave/stellar/issues).
-2. Apply for an issue through the Drips Wave app.
-3. Wait to be **assigned** before starting work — do not open a PR before assignment.
-4. Fork the repo, create a branch named `fix/<issue-number>-short-description` or `feat/<issue-number>-short-description`.
-5. Open a PR with `Closes #<issue-number>` in the description so the Drips bot can track it.
-6. Respond promptly to review feedback — the Wave window is short.
+2. For newcomer-friendly tasks, start with the curated [`good first issue` list](https://github.com/Rickyy1017/Stellar-Defi-Vault/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+3. Apply for an issue through the Drips Wave app.
+4. Wait to be **assigned** before starting work — do not open a PR before assignment.
+5. Fork the repo, create a branch named `fix/<issue-number>-short-description` or `feat/<issue-number>-short-description`.
+6. Open a PR with `Closes #<issue-number>` in the description so the Drips bot can track it.
+7. Sign off every commit (see **DCO Sign-off** below).
+8. Respond promptly to review feedback — the Wave window is short.
+
+## DCO Sign-off (#1009)
+
+Every commit must carry a `Signed-off-by` line certifying you have the right
+to submit the work under the project license (Developer Certificate of Origin).
+
+Use `git commit -s` to add the line automatically:
+
+```bash
+git commit -s -m "fix(scope): description"
+```
+
+If you forgot, amend the last commit (or rebase) and add the trailer:
+
+```bash
+git commit --amend -s --no-edit
+# or for an older commit:
+git rebase -i HEAD~N   # mark commit as edit, then:
+git commit --amend -s --no-edit
+git rebase --continue
+```
+
+The DCO check runs on every PR. Bot commits (Dependabot, GitHub Actions) are
+exempt. The DCO-versus-CLA decision is recorded in
+[`docs/adr/0006-dco-sign-off.md`](docs/adr/0006-dco-sign-off.md).
 
 ## Code Style
 
@@ -97,3 +139,23 @@ declaration, and a section for any deferred work. The essentials:
 ## Questions?
 
 Open a [GitHub Discussion](../../discussions) or ask in the [Drips Discord](https://discord.gg/BakDKKDpHF).
+
+### Issue references and duplicate checks
+
+Include a closing line such as `Closes #123`, `Fixes #123` or `Resolves #123`
+in the PR description for each issue. Each must be open in this repository
+and either unassigned or assigned to the PR author. Maintainers can apply
+`no-issue` to exempt a PR. Use plain references for related work.
+
+New issues are compared with open issues and those closed in the last 90 days.
+The bot suggests up to three matches without closing anything. Reapply
+`duplicate-check` to rerun. The repository variable `DUPLICATE_THRESHOLD`
+defaults to 0.65. Scores use token overlap (75% title and 25% summary, or
+title alone if a summary is absent).
+
+For an offline batch check, run
+`python3 scripts/issue_checks.py batch drafts.json existing.json`.
+Both files are JSON arrays of objects with title and body (or summary).
+Existing issues also need number, and for closed issues state and closed_at
+in UTC ISO format. Each draft is also compared with earlier drafts.
+Run `python3 -B scripts/test_issue_checks.py` to test the checks.

@@ -178,6 +178,14 @@ pub enum VaultError {
 }
 
 impl VaultError {
+    /// A signed claim deadline has elapsed.
+    pub const ClaimDeadlineExpired: VaultError = VaultError::EpochNotFinalized;
+    /// A claim nonce was already consumed or does not match the next nonce.
+    pub const NonceMismatch: VaultError = VaultError::InvalidHashLength;
+    /// A claim payout destination differs from the signed destination.
+    pub const WrongClaimDestination: VaultError = VaultError::InvalidAddress;
+    /// The actual claim payout exceeds the signed maximum amount.
+    pub const ClaimAmountExceeded: VaultError = VaultError::InsufficientRewardPool;
     /// Backwards compatibility alias for the former error name at discriminant 48.
     #[allow(non_upper_case_globals)]
     pub const InvalidRewardAmount: VaultError = VaultError::InvalidHashLength;
@@ -205,6 +213,9 @@ impl VaultError {
     /// Returned by `set_withdrawal_allowlist()` when more than 5 addresses are
     /// supplied. Aliases `BatchTooLarge` (code 22) for the same reason.
     pub const AllowlistTooLong: VaultError = VaultError::BatchTooLarge;
+    /// Returned when an address list argument repeats the same address (issue
+    /// #919). Aliases `InvalidAddress` (code 35), matching `add_charity()`.
+    pub const DuplicateEntry: VaultError = VaultError::InvalidAddress;
 }
 
 impl VaultExtError {
@@ -270,6 +281,30 @@ pub enum VaultLockError {
     /// Returned by `lock_position()` while the pool is in withdraw-only mode
     /// (issue #705).
     WithdrawOnlyMode = 56,
+}
+
+/// Converts a [`VaultError`] from `deposit()` into the closest
+/// [`VaultLockError`] case, so `deposit_and_lock()` (issue #747) can `?`
+/// through both `deposit()`'s and `lock_position()`'s errors with one
+/// return type. Every variant `deposit()` can actually return is mirrored
+/// here under the same name; anything else falls back to `ArithmeticError`
+/// (matching the fallback convention used by the `From<VaultError>` impls
+/// below for the other `Vault*Error` enums).
+impl From<VaultError> for VaultLockError {
+    fn from(err: VaultError) -> Self {
+        match err {
+            VaultError::NotInitialized => VaultLockError::NotInitialized,
+            VaultError::Unauthorized => VaultLockError::Unauthorized,
+            VaultError::ZeroAmount => VaultLockError::ZeroAmount,
+            VaultError::InsufficientShares => VaultLockError::InsufficientShares,
+            VaultError::VaultPaused => VaultLockError::VaultPaused,
+            VaultError::ArithmeticError => VaultLockError::ArithmeticError,
+            VaultError::WithdrawalLimitExceeded => VaultLockError::WithdrawalLimitExceeded,
+            VaultError::PositionNotFound => VaultLockError::PositionNotFound,
+            VaultError::UseCooldownFlow => VaultLockError::UseCooldownFlow,
+            _ => VaultLockError::ArithmeticError,
+        }
+    }
 }
 
 /// Soroban caps every `#[contracterror]`/`#[contracttype]` enum at 50 variants
@@ -1141,6 +1176,8 @@ pub enum VaultFeature5Error {
     /// Returned by `compound()` while the pool is in withdraw-only mode
     /// (issue #705).
     WithdrawOnlyMode = 11,
+    /// Returned when a treasury recipient list repeats an address (issue #919).
+    DuplicateEntry = 12,
 }
 
 impl From<VaultError> for VaultFeature5Error {
@@ -1313,6 +1350,34 @@ pub enum VaultSafetyError {
     /// Returned by `close_dust_position()` while the position has escrowed
     /// rewards pending release, which closing would forfeit (issue #708).
     EscrowPending = 18,
+    /// Returned by `enter_insolvency_mode()` when the solvency report shows no
+    /// deficit, so there is no shortfall to share (issue #833).
+    InsolvencyNotDetected = 19,
+    /// Returned by `enter_insolvency_mode()` when the mode is already active
+    /// (issue #833).
+    InsolvencyAlreadyActive = 20,
+    /// Returned by `exit_insolvency_mode()` when the mode is not active
+    /// (issue #833).
+    InsolvencyNotActive = 21,
+    /// Returned by `set_claim_split()` with zero recipients or more than the
+    /// four-recipient cap (issue #831).
+    InvalidClaimSplitCount = 22,
+    /// Returned by `set_claim_split()` when the recipient shares do not sum to
+    /// 10 000 bps (issue #831).
+    InvalidClaimSplitTotal = 23,
+    /// Returned by `set_recurring_deposit()` with a zero interval (issue #832).
+    InvalidRecurringInterval = 24,
+    /// Returned by `set_recurring_deposit()` with a zero execution cap
+    /// (issue #832).
+    InvalidRecurringExecutions = 25,
+    /// Returned by `execute_recurring_deposit()` when the user has no
+    /// scheduled deposit (issue #832).
+    RecurringDepositNotFound = 26,
+    /// Returned by `execute_recurring_deposit()` before the deposit's next due
+    /// ledger has been reached (issue #832).
+    RecurringDepositNotDue = 27,
+    /// Returned when a list parameter repeats the same address (issue #919).
+    DuplicateEntry = 28,
 }
 
 impl From<VaultError> for VaultSafetyError {

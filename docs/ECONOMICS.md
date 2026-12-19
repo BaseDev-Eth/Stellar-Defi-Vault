@@ -1,22 +1,27 @@
-# Economics of the Stellar DeFi Vault
+# Economics Examples
 
-This document explains the vault's economic model in plain language with
-worked numeric examples. Every formula here matches the implementation in
-`src/balance.rs` and `src/reward_math.rs`; each worked example is cross-
-referenced to an existing test so you can verify the numbers independently.
+This document contains worked examples for the Stellar-Defi-Vault protocol.
+Each example is extracted as a test to prevent staleness.
 
----
+## Example 1: Initial Deposit
 
-## 1. Share Minting
+### Input
+- Initial stake: 1,000,000 XLM (base units)
+- Deposit rate: 100%
+- Expected output: Full stake deposited, shares minted
 
-Shares are the vault's internal unit of account. They are denominated at
-**7 decimal places** regardless of the underlying token's precision.
+### Expected Output
+- Stake receipt NFT minted
+- Vault balance updated
+- Event emitted: `Deposit`
 
-### First deposit
+## Example 2: Reward Claim
 
-When the vault is empty (`total_shares = 0` or `total_deposited = 0`) the
-first depositor receives shares equal to the token amount scaled to 7
-decimal places:
+### Input
+- Reward pool: 10,000 XLM
+- User stake: 100,000 XLM
+- Claim rate: Proportional
+- Expected output: User receives 1,000 XLM in rewards
 
 ```
 shares_minted = amount × 10^(7 − token_decimals)   when token_decimals ≤ 7

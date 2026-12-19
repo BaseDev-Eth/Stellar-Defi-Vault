@@ -2,6 +2,14 @@
 //!
 //! Replaces per-position sequential reward iteration with an O(1) global accumulator index.
 //!
+//! # Zero-supply emissions policy (issue #1019)
+//!
+//! When `total_shares == 0`, emissions **do not accrue**. The elapsed ledgers
+//! are skipped and the reward pool keeps the funds. There is no banked idle
+//! balance and no retroactive payout to the next depositor: `stake` settles
+//! the accumulator before minting shares, so an empty-supply window is
+//! consumed (last-accumulator-ledger advanced) without moving the global index.
+//! Rate schedules continue from the configured rate for subsequent depositors.
 //! # Scaling Constant & Headroom Analysis
 //! - Scale factor: `ACCUMULATOR_SCALE = 1_000_000_000_000` (1e12).
 //! - Precision: Supports sub-stroop precision down to 1e-12 stroops, eliminating dust loss.
@@ -14,6 +22,19 @@
 //!   - Product when computing reward: `shares * delta_index <= 10^18 * (5 * 10^14) = 5 * 10^32`.
 //!   - Headroom ratio: `i128::MAX / (5 * 10^32) > 3.4 * 10^5` (> 340,000x headroom).
 //!   - Therefore, checked math will never overflow under all reasonable operating parameters.
+//!
+//! # Tiny-supply results (Issue #1018)
+//! - Exactly zero supply: `update_global_accumulator` leaves the index unchanged
+//!   (no divide-by-zero, no phantom emissions). Accrual resumes from the next
+//!   window after shares are minted.
+//! - `total_shares == 1` (and other tiny values) at 500% APR for 100 years:
+//!   the scaled index equals `rate * elapsed * SCALE / (BPS * YEAR)` ≈ `5e14`,
+//!   matching the headroom bound above. `shares * index` stays under `i128::MAX`.
+//! - The index itself never collapses to zero for ordinary rates/windows
+//!   (`delta_index = rate_bps * elapsed * 15.85…` at the 5s target). Integer
+//!   truncation of `shares * delta / SCALE` can floor a single-share reward to
+//!   zero until the accumulated index reaches `SCALE`; that is dust, not loss
+//!   of index precision. Covered by `test_issue_1018`.
 
 use soroban_sdk::{symbol_short, Address, Env, Symbol};
 

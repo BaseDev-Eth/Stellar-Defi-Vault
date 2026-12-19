@@ -132,6 +132,11 @@ rustup target add wasm32-unknown-unknown
 cargo build --target wasm32-unknown-unknown --release
 ```
 
+The default build includes the governance, referrals, mirroring, strategies,
+and lockdrop module groups. For a smaller bare-vault build, use
+`--no-default-features --features minimal`; see [docs/FEATURES.md](docs/FEATURES.md)
+for individual module profiles and their effect on the generated interface.
+
 ### Test
 
 ```bash
@@ -298,6 +303,49 @@ Pending reward: 0.1375000 (1375000 raw)
 Boost multiplier: 11000 bps
 ```
 
+## Operator CLI (`vaultctl`)
+
+[`scripts/vaultctl.ts`](./scripts/vaultctl.ts) is the typed operator CLI (issue
+#859). It replaces ad hoc `stellar contract invoke ...` shell snippets with one
+scriptable entry point covering the routine operator tasks:
+
+| Command                  | Purpose                                                        |
+| ------------------------ | -------------------------------------------------------------- |
+| `status`                 | Pool health snapshot: TVL, reward rate, reward pool, pause and insolvency flags, depositor count |
+| `solvency`               | Insolvency flag, share/deposit totals, insurance-fund balance  |
+| `config`                 | Dump the live on-chain configuration                           |
+| `params diff`            | Diff a deployment TOML config against on-chain parameters      |
+| `set-rate <bps>`         | Admin: set the reward rate                                     |
+| `fund <amount>`          | Admin: top up the reward pool (raw base units)                 |
+| `pause [reason] [msg]`   | Admin: pause the pool                                          |
+| `unpause`                | Admin: resume the pool                                         |
+
+It reads its target and keys from flags or the same environment variables the
+other operator scripts use (`CONTRACT_ID`, `IDENTITY`, `NETWORK`,
+`RPC_URL`/`STELLAR_RPC_URL`, `NETWORK_PASSPHRASE`, `DECIMALS`):
+
+```bash
+CONTRACT_ID=CB...YOUR_CONTRACT_ID IDENTITY=ops npx tsx scripts/vaultctl.ts status
+npx tsx scripts/vaultctl.ts --json status            # machine-readable output
+npx tsx scripts/vaultctl.ts params diff --config config/testnet.toml
+```
+
+**Safety.** Every mutating command is *simulated first* (`--send=no`) and only
+submitted (`--send=yes`) once the simulation succeeds. Add `--dry-run` to stop
+after the simulation and never submit. A write against mainnet additionally
+requires an explicit `--i-understand` acknowledgement:
+
+```bash
+npx tsx scripts/vaultctl.ts --dry-run set-rate 500
+npx tsx scripts/vaultctl.ts --network mainnet --rpc-url https://... --i-understand pause Maintenance "scheduled upgrade"
+```
+
+`params diff` exits `1` when any compared parameter differs from the config
+file, `2` on a usage/runtime error, and `0` otherwise — handy as a CI gate.
+[`scripts/verify-deployment.ts`](./scripts/verify-deployment.ts) imports the
+same comparison helpers, so post-deployment checks and `vaultctl params diff`
+can never drift apart.
+
 ## Reward Pool Runway Simulation
 
 [`scripts/runway-sim.ts`](./scripts/runway-sim.ts) projects when the reward
@@ -431,6 +479,11 @@ See [Issues](../../issues) for the full list, including those tagged **`Stellar 
 ## Contributing
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for setup instructions and the Wave contribution workflow.
+
+Community health files:
+
+- [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) — expected behavior and enforcement
+- [.github/SUPPORT.md](./.github/SUPPORT.md) — where to ask questions versus where to report bugs
 
 ## Storage
 
@@ -568,3 +621,34 @@ The vault supports Stellar native XLM through the canonical Stellar Asset Contra
 To protect meta-transactions and relayer-submitted operations against replay attacks, the vault maintains monotonic per-user nonces (`usr_non`):
 - `get_user_nonce(user)` returns the current expected sequence number (starts at 0).
 - `consume_nonce(user, nonce)` verifies `nonce == current_nonce`, increments the sequence, and refreshes persistent storage TTL. Any reused or out-of-order nonce immediately reverts with `InvalidNonce`.
+
+## Account history export
+
+```sh
+CONTRACT_ID=C... npm run export-history -- --address G... --from 2026-01-01 --to 2026-02-01 > history.csv
+```
+
+The range includes `--from` and excludes `--to`. Use UTC dates or timestamps with an
+explicit time zone. Stdout contains CSV rows with ledger close time, transaction
+hash, token, and signed raw and decimal amounts. The export contains no fiat values.
+It requires a Stellar RPC endpoint that retains the requested dates. Use an archival
+RPC for older activity.
+
+Stderr compares balances and claims reconstructed from retained events with
+`position_of`, the lifetime value exposed by `staking_efficiency_score`, and
+`get_claim_count`. Exit code 2 indicates a mismatch or insufficient evidence.
+Retention gaps, changing share prices, features that change positions outside the
+exported events, and contracts that suppress lifetime totals for inactive positions
+can prevent a match. Review reconciliation before using the CSV for accounting.
+
+The TypeScript SDK's build, API reference, and release instructions are in
+[`packages/sdk`](./packages/sdk/README.md). The
+[wallet example](./examples/frontend/README.md) uses the Stellar Wallets Kit.
+
+### RPC failover for TypeScript scripts
+
+Set `RPC_URLS` to a comma-separated list of same-network endpoints. An explicit
+primary RPC URL still takes precedence. Read requests retry transient failures
+with exponential backoff and jitter. SDK-based write scripts submit a signed
+transaction once and poll its hash. When a write reports **submitted, status
+unknown**, check that hash before starting another write.
