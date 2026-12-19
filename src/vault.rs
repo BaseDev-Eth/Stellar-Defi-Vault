@@ -9883,9 +9883,8 @@ impl VaultContract {
         let token_client = token::Client::new(&env, &token_addr);
         token_client.transfer(&env.current_contract_address(), &protocol, &amount);
 
-        use soroban_sdk::IntoVal;
-        let args: Vec<soroban_sdk::Val> = (env.current_contract_address(), amount).into_val(&env);
-        env.invoke_contract::<()>(&protocol, &symbol_short!("deposit"), args);
+        crate::typed_clients::YieldProtocolClient::new(&env, &protocol)
+            .deposit(&env.current_contract_address(), &amount);
 
         let deployed = balance::get_yield_deployed(&env)
             .checked_add(amount)
@@ -9914,10 +9913,8 @@ impl VaultContract {
         }
 
         let token_addr = Self::token_address(&env)?;
-        use soroban_sdk::IntoVal;
-        let args: Vec<soroban_sdk::Val> =
-            (token_addr, env.current_contract_address(), amount).into_val(&env);
-        let returned: i128 = env.invoke_contract(&protocol, &symbol_short!("withdraw"), args);
+        let returned: i128 = crate::typed_clients::YieldProtocolClient::new(&env, &protocol)
+            .withdraw(&token_addr, &env.current_contract_address(), &amount);
 
         balance::set_yield_deployed(&env, deployed - amount);
 
@@ -11360,10 +11357,8 @@ impl VaultContract {
         let condition =
             balance::get_price_condition(&env, &user).ok_or(VaultExtError::NotInitialized)?;
 
-        use soroban_sdk::IntoVal;
-        let args: Vec<soroban_sdk::Val> = (condition.asset_id.clone(),).into_val(&env);
-        let oracle_price: i128 =
-            env.invoke_contract(&oracle_addr, &symbol_short!("get_price"), args);
+        let oracle_price: i128 = crate::typed_clients::OracleAdapterClient::new(&env, &oracle_addr)
+            .get_price(&condition.asset_id);
 
         let met = match condition.direction {
             TriggerDirection::Below => oracle_price < condition.trigger_price,

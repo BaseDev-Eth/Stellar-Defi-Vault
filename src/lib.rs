@@ -25,6 +25,7 @@ mod errors;
 mod events;
 pub mod example_consumer;
 pub mod interface;
+pub mod typed_clients;
 mod math;
 pub mod nft;
 pub mod reward_accumulator;
