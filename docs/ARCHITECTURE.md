@@ -86,3 +86,15 @@ When the staking token and the reward token are the same asset (e.g. XLM staking
 ## Cross-Contract Vault Auth (`authorize_as_current_contract`)
 
 When the vault invokes an external strategy adapter or router that calls `vault.require_auth()`, the vault must pre-authorize the exact sub-invocation via `env.authorize_as_current_contract` using `InvokerContractAuthEntry::Contract` with matching `contract`, `fn_name`, and `args`. Any mismatch or missing entry fails auth cleanly.
+
+## Pre-Action Guard Precedence
+
+`run_guards(env, ctx)` evaluates guards in fixed order:
+
+| Order | Guard | Error |
+| --- | --- | --- |
+| 1 | `initialized` | `VaultError::NotInitialized` |
+| 2 | `not_paused` | `VaultError::VaultPaused` |
+| 3 | `nonzero_amount` | `VaultError::ZeroAmount` |
+| 4 | `whitelisted` | `VaultError::NotWhitelisted` |
+| 5 | `within_limit` | `VaultError::WithdrawalLimitExceeded` |

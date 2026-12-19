@@ -60,6 +60,7 @@ pub mod min_claim_amount; // minimum claim amount
 pub mod versioned; // versioned enum wrappers for persisted structs
 pub mod reward_rate_pipeline; // issue #1028 — ordered reward rate pipeline
 pub mod fee_engine; // issue #1029 — ordered fee engine
+pub mod guard_pipeline; // issue #1030 — ordered pre-action guard pipeline
 pub mod pool_metadata; // on-chain pool name/description/website/icon for frontends
 pub mod minimum_unstake_amount; // issue #441 â€” minimum unstake amount
 pub mod peg_stabilization;
