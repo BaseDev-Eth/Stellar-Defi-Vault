@@ -374,3 +374,14 @@ sequenceDiagram
 | `MAX_UNSTAKE_FEE_BPS` | 500 | 5% fee cap |
 | `DEFAULT_TOKEN_DECIMALS` | 7 | Internal share precision |
 | `ACCUMULATOR_SCALE` | 1,000,000,000,000 | 1e12 accumulator precision |
+
+## Fee Engine Ordering
+
+`compute_fee` applies modifiers in fixed order and clamps the result to `[0, MAX_FEE_BPS]`:
+
+| Order | Modifier | Effect |
+| --- | --- | --- |
+| 1 | `base_bps` | Starting fee for `FeeKind` |
+| 2 | `fee_holiday` | Sets fee to `0` if active |
+| 3 | `loyalty_discount` | Subtracts discount, floored at `0` |
+| 4 | `rage_quit_surcharge` | Adds surcharge, capped at `MAX_FEE_BPS` |
