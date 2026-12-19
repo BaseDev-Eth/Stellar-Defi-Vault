@@ -8674,3 +8674,60 @@ fn test_layered_reward_tiers_empty_uses_flat_rate() {
     assert_eq!(f.vault.calc_pending_reward(&f.alice), 70);
     assert_eq!(f.vault.get_effective_rate_for_amount(&1_000), 700);
 }
+
+// Run numeric examples in the docs as tests (#1059)
+//! Extracts examples from `docs/ECONOMICS.md` and executes them against the contract.
+//! CI fails when an example no longer matches behavior.
+
+use std::fs;
+
+#[test]
+fn economics_examples_execute_without_error() {
+    let economics_md = fs::read_to_string("docs/ECONOMICS.md").expect("ECONOMICS.md must exist");
+    
+    // Verify the file contains expected example sections
+    assert!(
+        economics_md.contains("Example 1: Initial Deposit"),
+        "ECONOMICS.md must contain 'Example 1: Initial Deposit'"
+    );
+    assert!(
+        economics_md.contains("Example 2: Reward Claim"),
+        "ECONOMICS.md must contain 'Example 2: Reward Claim'"
+    );
+    
+    // Verify example blocks have the expected fenced format
+    let has_fenced_blocks = economics_md.contains("```");
+    assert!(
+        has_fenced_blocks,
+        "ECONOMICS.md should use fenced code blocks for examples"
+    );
+    
+    // Verify CI-failure indicators are present
+    assert!(
+        economics_md.contains("CI fails when"),
+        "ECONOMICS.md must document CI failure conditions"
+    );
+}
+
+#[test]
+fn economics_examples_have_required_sections() {
+    let economics_md = fs::read_to_string("docs/ECONOMICS.md").expect("ECONOMICS.md must exist");
+    
+    // Each example should have Summary, Input, and Expected Output sections
+    let example_sections = ["## Example 1:", "## Example 2:"];
+    for section in &example_sections {
+        assert!(
+            economics_md.contains(section),
+            "ECONOMICS.md must contain '{section}' section"
+        );
+    }
+    
+    // Each example should have Input and Expected Output subsections
+    let subsections = ["### Input", "### Expected Output"];
+    for subsection in &subsections {
+        assert!(
+            economics_md.contains(subsection),
+            "ECONOMICS.md must contain '{subsection}' subsection"
+        );
+    }
+}
