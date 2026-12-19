@@ -74,6 +74,7 @@ pub mod staker_favor_rounding; // issue #457 â€” always round in the staker
 #[cfg(any(feature = "referrals", feature = "mirroring"))]
 pub mod staker_network_graph; // issue #456 â€” staker delegation/referral/mirror network graph
 pub mod time_locked_admin_proposal; // issue #455 -- time-locked admin config-change announcements
+pub mod boost_cap; // issue #984 — global boost-multiplier cap and stacking order
 pub mod vault_extensions_463_466; // issues #463-#466 â€” clawback, NFT boost, milestone, param log
 #[cfg(feature = "strategies")]
 pub mod vault_extensions_765_768; // issues #765-#768 â€” idle buffer, harvest, loss policy, emergency unwind
